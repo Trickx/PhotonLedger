@@ -205,3 +205,68 @@ def summary(series: SadSeries, outlier_factor: float = 1.3) -> dict:
     )
 
 
+
+
+# --------------------------------------------------------------------------- file list of a SAD folder
+# A SAD folder holds thousands of maps; asking a network share for every file size takes seconds. The
+# list is written by the indexer (warm_file_lists) into DATA_PATH and read from there by the pages.
+_FILES_NAME = "sad-files.json"
+_FILES_MEM: dict = {}
+
+
+def _scan(cfg, folder: str) -> list[list]:
+    from . import archives
+    base = archives.resolve(cfg, folder)
+    files = []
+    if base is None or not base.is_dir():
+        return files
+    stack = [str(base)]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            stack.append(e.path)
+                        elif e.is_file(follow_symlinks=False):
+                            files.append([archives.to_rel(cfg, e.path), e.stat(follow_symlinks=False).st_size])
+                    except (OSError, ValueError):
+                        pass
+        except OSError:
+            pass
+    return files
+
+
+def _load(cfg) -> dict:
+    import json
+    path = os.path.join(cfg["DATA_PATH"], _FILES_NAME)
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return {}
+    if _FILES_MEM.get("mtime") != mtime:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                _FILES_MEM.update(mtime=mtime, data=json.load(fh))
+        except (OSError, ValueError):
+            return {}
+    return _FILES_MEM["data"]
+
+
+def folder_files(cfg, folder: str) -> list[tuple[str, int]]:
+    """[(stored path, size)] of the files below a SAD folder - from the list the indexer wrote, else read now."""
+    hit = _load(cfg).get(folder)
+    if hit is None:
+        hit = _scan(cfg, folder)
+    return [(p, n) for p, n in hit]
+
+
+def warm_file_lists(cfg) -> None:
+    """Indexer: write the file lists of all SAD folders (atomically) for the pages."""
+    import json
+    data = {sr.folder: _scan(cfg, sr.folder) for sr in db.session.scalars(select(SadSeries))}
+    path = os.path.join(cfg["DATA_PATH"], _FILES_NAME)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh)
+    os.replace(tmp, path)

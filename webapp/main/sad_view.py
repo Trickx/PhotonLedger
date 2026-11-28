@@ -121,7 +121,13 @@ def session_page(sid: int):
                            side_colors=SIDE_COLORS, rig_rows=rig_rows, all_rigs=res.rigs,
                            guiding=guiding_summary(s), night=_night(s), filters=_filter_counts(s),
                            notes=_notes(s.root), cal=_calibration(s), drivers=_drivers(res),
-                           stars=session_stars(s), timeline=_timeline(s), open_stars=bool(request.args.get("nacht")))
+                           **_stars_and_timeline(s), open_stars=bool(request.args.get("nacht")))
+
+
+def _stars_and_timeline(s):
+    from webapp.main.metrics_view import session_insights
+    stars, timeline = session_stars(s), _timeline(s)
+    return dict(stars=stars, timeline=timeline, insights=session_insights(s, stars, timeline))
 
 
 def _timeline(s):

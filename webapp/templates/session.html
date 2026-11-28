@@ -24,8 +24,7 @@
     <h1>Session {{ s.date|de_date }}</h1>
     <p class="pl-lead"><span class="text-body-secondary">Ordner:</span> <code class="pl-path">{{ folder }}</code>{% if folder_url %}
         <a class="btn btn-sm btn-link p-0 ms-2" href="{{ folder_url }}" title="{{ folder_url }}"><i class="bi bi-folder2-open"></i> Im Finder öffnen</a>{% endif %}{% if s.nights|length > 1 %} · {{ s.nights|length }} Nächte{% endif %}
-        {% if s.lights %}<a class="btn btn-sm btn-link p-0 ms-2" href="{{ url_for('main.session_page', sid=s.id, nacht=1) }}#stars"
-           title="Sternmessung, WBPP, SAD, Guiding, Nachtprotokoll, Höhe, Temperatur und Fokus auf einer Zeitachse"><i class="bi bi-graph-up"></i> Nachtverlauf</a>{% endif %}
+
         {% if s.duplicate_of %}<br><span class="text-warning">Kopie von {{ s.duplicate_of }}</span>{% endif %}</p>
 
     <div class="pl-tiles">
@@ -40,7 +39,9 @@
     {% if filters %}
     <section class="pl-section" id="filter">
         <div class="pl-card">
-        <div class="pl-card-head"><span class="pl-phd-title"><i class="bi bi-funnel"></i> Filter</span></div>
+        <div class="pl-card-head"><span class="pl-phd-title"><i class="bi bi-funnel"></i> Filter</span>
+            <a class="pl-phd-kpi ms-auto" href="{{ url_for('main.astrobin_session', sid=s.id) }}"
+               title="Aufnahmedaten für den CSV-Import bei AstroBin (Nacht, Filter, Anzahl, Belichtung, Gain/ISO, Temperatur, Kalibrierbilder, FWHM)"><i class="bi bi-filetype-csv"></i> AstroBin-CSV</a></div>
         {% set fmax = filters|map(attribute='seconds')|max %}
         <table class="pl-spec-table pl-filter-table">
             <thead><tr><th>Filter</th><th class="text-end">Lights</th><th class="text-end">Belichtung</th><th class="pl-filter-bar-col"></th><th class="text-end">Flats</th></tr></thead>
@@ -144,6 +145,11 @@
             <span class="pl-phd-open">Details anzeigen</span>
         </summary>
         <div class="mt-2">
+        {% if insights %}
+        <ul class="pl-insights">{% for kind, text in insights %}
+            <li class="pl-insight-{{ kind }}"><i class="bi {{ {'ok': 'bi-check-circle', 'warn': 'bi-exclamation-triangle', 'info': 'bi-info-circle'}[kind] }}"></i> {{ text }}</li>{% endfor %}
+        </ul>
+        {% endif %}
         {% if st %}
         <div class="pl-tiles">
             <div class="pl-tile"><b>{% if st.fwhm_arcsec %}{{ sv(st.fwhm_arcsec, 1) }}″{% else %}{{ sv(st.fwhm_px) }} px{% endif %}</b><span>FWHM{% if st.fwhm_arcsec %} ({{ sv(st.fwhm_px) }} px){% endif %}</span></div>
@@ -165,21 +171,80 @@
         <script type="application/json" id="pl-tl-data">{{ timeline|tojson }}</script>
         <script defer src="{{ url_for('static', filename='timeline.js') }}"></script>
         {% endif %}
-        {% if stars and stars.outliers %}
-        <h2 class="mt-4">Auffällige Lights <span class="pl-count">{{ stars.outliers|length }}</span></h2>
-        <table class="table table-sm pl-table">
-            <thead><tr><th>Zeit (UTC)</th><th>Datei</th><th class="text-end">FWHM</th><th class="text-end">Exzentrizität</th><th class="text-end">Sterne</th><th>Auffällig</th></tr></thead>
-            <tbody>{% for o in stars.outliers %}
-            <tr class="pl-tl-pick" data-tl-frame="{{ o.f.id }}" title="Im Nachtverlauf auswählen"><td class="text-nowrap">{{ o.f.date_obs|de_date('%d.%m. %H:%M') if o.f.date_obs else '–' }}</td>
-                <td class="pl-path">{{ o.f.path.rsplit('/', 1)[-1] }}</td>
-                <td class="text-end text-nowrap">{% if o.m.fwhm_arcsec %}{{ sv(o.m.fwhm_arcsec, 1) }}″{% else %}{{ sv(o.m.fwhm_px) }} px{% endif %}</td>
-                <td class="text-end">{{ sv(o.m.ecc) }}</td><td class="text-end">{{ o.m.stars }}</td>
-                <td>{{ o.why|join(' · ') }}</td></tr>
+        {% if stars and stars.lights %}
+        {% macro qcell(x, key, text) -%}
+        <td class="text-end text-nowrap pl-q-s-{{ x.session.band.get(key) or 'none' }} pl-q-r-{{ x.rig.band.get(key) or 'none' }}"
+            title="Abweichung: Session {{ x.session.z.get(key, '–') }} · Rig {{ x.rig.z.get(key, '–') }} (robuste Standardabweichungen, positiv = schlechter)">{{ text }}</td>
+        {%- endmacro %}
+        <div class="pl-q pl-q-mode-session" id="pl-q">
+        <div class="pl-q-head">
+            <h2 class="mb-0">Lights <span class="pl-count">{{ stars.lights|length }}</span></h2>
+            <span class="pl-q-switch" role="group" aria-label="Vergleich">
+                <span class="text-body-secondary">Vergleich mit</span>
+                <button type="button" class="pl-tl-src on" data-mode="session">dieser Session</button>
+                <button type="button" class="pl-tl-src" data-mode="rig">Rig gesamt</button></span>
+            {% for mode in ('session', 'rig') %}{% set c = stars.counts[mode] %}
+            <span class="pl-q-counts pl-q-only-{{ mode }}"><i class="pl-q-dot good"></i>{{ c.good }} gut · <i class="pl-q-dot ok"></i>{{ c.ok }} normal ·
+                <i class="pl-q-dot watch"></i>{{ c.watch }} beobachten · <i class="pl-q-dot reject"></i>{{ c.reject }} verwerfen · Ø Score {{ stars.means[mode] }}</span>{% endfor %}
+            <label class="pl-q-filter"><input type="checkbox" class="form-check-input"> nur beobachten / verwerfen</label>
+            <a class="pl-q-analyse" href="{{ url_for('main.statistics_analysis', session=s.id) }}"><i class="bi bi-diagram-3"></i> Analyse dieser Session</a>
+        </div>
+        <p class="pl-note mb-1">Jeder Wert verglichen mit dem Median der Lights gleicher Kamera, Brennweite und gleichen Filters –
+            in dieser Session oder über das ganze Archiv. Nur ein Hinweis: es wird nichts verschoben oder ausgeblendet. Klick auf eine Zeile wählt das Light im Nachtverlauf.</p>
+        <div class="table-responsive">
+        <table class="table table-sm pl-table pl-q-table">
+            <thead><tr><th>Zeit (UTC)</th><th>Filter</th><th class="text-end">FWHM</th><th class="text-end">HFR</th><th class="text-end">Exzentr.</th>
+                <th class="text-end">Sterne</th><th class="text-end">Hintergrund</th><th class="text-end" title="RMS des Guiding-Fehlers während der Belichtung (PHD2)">Guiding</th>
+                <th class="text-end">Score</th><th>Auffällig</th><th>Datei</th></tr></thead>
+            <tbody>{% for x in stars.lights %}{% set f, m = x.f, x.m %}
+            <tr class="pl-tl-pick{% if f.rejected %} pl-q-rejected{% endif %}" data-tl-frame="{{ f.id }}"
+                data-worst-session="{{ x.session.worst or '' }}" data-worst-rig="{{ x.rig.worst or '' }}">
+                <td class="text-nowrap">{{ f.date_obs|de_date('%H:%M') if f.date_obs else '–' }}</td>
+                <td class="text-nowrap">{{ f.filter or '–' }}</td>
+                {{ qcell(x, 'fwhm_px', (sv(m.fwhm_arcsec, 2) ~ '″') if m.fwhm_arcsec else (sv(m.fwhm_px) ~ ' px')) }}
+                {{ qcell(x, 'hfr_px', (sv(m.hfr_arcsec, 2) ~ '″') if m.hfr_arcsec else (sv(m.hfr_px) ~ ' px')) }}
+                {{ qcell(x, 'ecc', sv(m.ecc)) }}
+                {{ qcell(x, 'stars', m.stars if m.stars is not none else '–') }}
+                {{ qcell(x, 'background', sv(m.background, 0)) }}
+                {{ qcell(x, 'guide', (sv(x.g.total, 2) ~ '″') if x.g else '–') }}
+                <td class="text-end"><span class="pl-q-only-session">{{ x.session.score if x.session.score is not none else '–' }}</span><span class="pl-q-only-rig">{{ x.rig.score if x.rig.score is not none else '–' }}</span></td>
+                <td class="text-nowrap">{% if f.rejected %}<span class="text-body-secondary">aussortiert</span>{% else %}<span class="text-warning">{{ x.why|join(', ') }}</span>{% endif %}</td>
+                <td class="pl-path">{{ f.path.rsplit('/', 1)[-1] }}</td></tr>
             {% endfor %}</tbody>
         </table>
+        </div>
+        </div>
+        <script>
+        (() => {
+            const q = document.getElementById('pl-q'), only = q.querySelector('.pl-q-filter input');
+            const apply = () => {
+                const mode = q.classList.contains('pl-q-mode-rig') ? 'rig' : 'session';
+                q.querySelectorAll('tbody tr').forEach(r => {
+                    const w = r.dataset['worst' + (mode === 'rig' ? 'Rig' : 'Session')];
+                    r.hidden = only.checked && !(w === 'watch' || w === 'reject');
+                });
+            };
+            q.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+                q.classList.toggle('pl-q-mode-rig', b.dataset.mode === 'rig');
+                q.classList.toggle('pl-q-mode-session', b.dataset.mode === 'session');
+                q.querySelectorAll('[data-mode]').forEach(o => o.classList.toggle('on', o === b));
+                apply();
+            });
+            only.onchange = apply;
+        })();
+        </script>
         {% endif %}
         </div>
         </details>
+    </section>
+    {% endif %}
+
+    {% if s.lights %}
+    <section class="pl-section">
+        <a class="pl-card pl-card-link" href="{{ url_for('main.statistics_analysis', session=s.id) }}">
+            <div class="pl-card-head mb-0"><span class="pl-phd-title"><i class="bi bi-diagram-3"></i> Analyse</span>
+                <span class="pl-phd-kpi" title="z. B. FWHM gegen Höhe, Guiding oder Temperatur – mit Trendlinie und Vergleich der Gruppen">Streudiagramm der Lights dieser Session</span>
+                <span class="pl-card-go">Analyse öffnen <i class="bi bi-arrow-right"></i></span></div></a>
     </section>
     {% endif %}
 
@@ -251,16 +316,6 @@
     </section>
     {% endif %}
 
-    {% if not blocks %}
-    <section class="pl-section">
-        <div class="pl-card">
-            <div class="pl-card-head"><span class="pl-phd-title"><i class="bi bi-bullseye"></i> Optik-Diagnose</span>
-                <span class="pl-phd-kpi"><i class="pl-dot pl-dot-none"></i> keine Auswertung</span></div>
-            <div class="pl-note">Ordner <code>Lights/SAD</code> mit <code>StarAberrationSeries.csv</code> fehlt
-                (StarAberrationDiagnostics).</div>
-        </div>
-    </section>
-    {% endif %}
 
     {% for b in blocks %}{% set sr = b.series %}{% set sm = b.summary %}
     <section class="pl-section">

@@ -644,3 +644,58 @@ ul.pl-issue-hint { padding-left: 18px; }
 .pl-tl-pick { cursor: pointer; }
 .pl-tl-pick:hover > td { background: rgba(90, 169, 255, .06); }
 .pl-tl-pick.is-selected > td { background: rgba(90, 169, 255, .14); }
+
+/* ---------- quality per light (median + MAD bands) */
+.pl-q { margin-top: 18px; }
+.pl-q-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 4px; }
+.pl-q-switch { font-size: .8rem; display: inline-flex; gap: 4px; align-items: baseline; }
+.pl-q-counts { font-size: .8rem; color: var(--bs-secondary-color); }
+.pl-q-filter { font-size: .8rem; display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.pl-q-analyse { font-size: .8rem; text-decoration: none; }
+.pl-q-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; }
+.pl-q-dot.good { background: rgba(63, 182, 139, .55); }
+.pl-q-dot.ok { background: var(--bs-secondary-bg); border: 1px solid var(--bs-border-color); }
+.pl-q-dot.watch { background: rgba(240, 192, 74, .6); }
+.pl-q-dot.reject { background: rgba(255, 92, 92, .6); }
+.pl-q-mode-session .pl-q-only-rig, .pl-q-mode-rig .pl-q-only-session { display: none; }
+.pl-q-mode-session .pl-q-s-good, .pl-q-mode-rig .pl-q-r-good { background: rgba(63, 182, 139, .14) !important; }
+.pl-q-mode-session .pl-q-s-watch, .pl-q-mode-rig .pl-q-r-watch { background: rgba(240, 192, 74, .22) !important; }
+.pl-q-mode-session .pl-q-s-reject, .pl-q-mode-rig .pl-q-r-reject { background: rgba(255, 92, 92, .24) !important; }
+.pl-q-table td, .pl-q-table th { font-size: .8rem; }
+.pl-q-rejected td { opacity: .55; }
+
+/* ---------- session insights */
+.pl-insights { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 3px 18px; font-size: .84rem; }
+.pl-insights i { margin-right: 4px; }
+.pl-insight-ok i { color: #3fb68b; }
+.pl-insight-warn i { color: #e0a43a; }
+.pl-insight-info i { color: var(--bs-secondary-color); }
+
+/* ---------- analysis */
+.pl-an-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.pl-an-presets .pl-tl-src { color: var(--bs-body-color); }
+.pl-an-controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.pl-an-controls label { font-size: .75rem; color: var(--bs-secondary-color); display: flex; flex-direction: column; gap: 3px; }
+.pl-an-chart svg { display: block; width: 100%; height: auto; }
+.pl-an-chart .pl-grid { stroke: var(--bs-border-color); }
+.pl-an-chart .pl-axis { fill: var(--bs-secondary-color); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pl-an-trend { stroke-width: 2; stroke-dasharray: 7 4; opacity: .9; }
+.pl-an-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .78rem; margin-top: 4px; }
+.pl-an-legend small { color: var(--bs-secondary-color); }
+.pl-q-table .pl-path { white-space: nowrap; word-break: normal; }
+
+/* ---------- statistics: links to course and analysis */
+.pl-stat-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 16px 0 8px; }
+.pl-stat-link { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border: 1px solid var(--bs-border-color);
+    border-radius: var(--pl-radius); background: var(--bs-tertiary-bg); color: var(--bs-body-color); text-decoration: none; }
+.pl-stat-link:hover { border-color: var(--pl-accent); background: var(--pl-accent-soft); }
+.pl-stat-link > i { font-size: 1.3rem; color: var(--pl-accent); }
+.pl-stat-link b { display: block; font-weight: 600; font-size: .92rem; }
+.pl-stat-link small { color: var(--bs-secondary-color); font-size: .78rem; }
+
+/* a whole card as link (session page: analysis) */
+.pl-card-link { display: block; color: var(--bs-body-color); text-decoration: none; }
+.pl-card-link:hover { border-color: var(--pl-accent); }
+.pl-card-link .pl-phd-title i { color: var(--pl-accent); }
+.pl-card-go { margin-left: auto; font-size: .8rem; color: var(--bs-link-color); }
+.pl-card-link .pl-note { margin-top: 2px; }

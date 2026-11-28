@@ -153,7 +153,9 @@
 {% endif %}
 
 <section class="pl-section">
-    <h2>Sessions <span class="pl-count">{{ sessions|length }}</span></h2>
+    <h2 class="d-flex align-items-baseline gap-2">Sessions <span class="pl-count">{{ sessions|length }}</span>
+        <a class="btn btn-sm btn-link p-0 ms-auto pl-h2-action" href="{{ url_for('main.astrobin_target', tid=t.id) }}"
+           title="Aufnahmedaten aller Sessions für den CSV-Import bei AstroBin"><i class="bi bi-filetype-csv"></i> AstroBin-CSV</a></h2>
     {% if sessions %}
     <div class="table-responsive">
     <table class="table table-sm pl-table align-middle">

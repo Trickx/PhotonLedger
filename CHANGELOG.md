@@ -38,6 +38,11 @@ Versionsnummern nach `MAJOR.MINOR.PATCH`; die aktuelle steht in [`VERSION`](VERS
 - Nachtverlauf auf der Session-Seite (Karte „Sternmessung und Nachtverlauf“): Sternmessung, WBPP, SAD,
   PHD2, Nachtprotokoll, Höhe, Temperatur und Fokus auf einer Zeitachse mit gemeinsamem Fadenkreuz;
   Verlauf über alle Sessions unter Statistik.
+- Guiding-RMS pro Light aus PHD2 (auch als Grund für „auffällig“), Bewertung jedes Lights gegen Session bzw.
+  Rig (Median + MAD, gut/normal/beobachten/verwerfen), Session-Einsichten, AstroBin-CSV pro Session und Ziel,
+  Seite „Analyse“ mit Streudiagramm, Trendlinie und Gruppenvergleich.
+- Session-Seite: Analyse als eigene Karte, Optik-Diagnose nur mit SAD-Daten; Statistik-Links als Karten;
+  Analyse nach Session filterbar. Dateilisten der SAD-Ordner schreibt der Indexer vorab (Seite lädt schnell).
 - Statische Dateien mit Versionszusatz: nach einem Update lädt der Browser neues CSS/JS.
 - `scripts/copy_gallery_notes.sh`: Bildbeschreibungen der Website-Galerie als `Notizen.md` ins Archiv.
 

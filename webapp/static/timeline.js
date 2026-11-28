@@ -304,7 +304,7 @@
             ${row('WBPP', 'wbpp', f.wbpp, `<td class="text-end">${v(f.wbpp, 'fwhm', 2, u)}</td><td class="text-end">–</td><td class="text-end">${v(f.wbpp, 'ecc', 2)}</td><td class="text-end">${v(f.wbpp, 'stars', 0)}</td><td class="text-end">PSF-Gewicht ${v(f.wbpp, 'psfw', 3)} · SNR ${v(f.wbpp, 'snr', 2)}</td>`)}
             ${row('SAD', 'sad', f.sad, `<td class="text-end">${v(f.sad, 'fwhm_center', 2, u)}</td><td class="text-end">–</td><td class="text-end">ε ${v(f.sad, 'ellipticity', 2)}</td><td class="text-end">–</td><td class="text-end">Rand ${v(f.sad, 'fwhm_edge', 2, u)} · Verkippung ${v(f.sad, 'tilt', 2)}</td>`)}
             </tbody></table>
-            <p class="pl-note mb-0">Höhe ${v(f, 'alt', 0, '°')} · Sensor ${v(f, 'temp', 1, ' °C')} · Fokus ${v(f, 'focus', 0)}</p>`;
+            <p class="pl-note mb-0">${f.guide && shown('phd') ? `Guiding während der Belichtung ${v(f.guide, 'total', 2, '″')} (RA ${v(f.guide, 'ra', 2, '″')}, Dec ${v(f.guide, 'dec', 2, '″')}) · ` : ''}Höhe ${v(f, 'alt', 0, '°')} · Sensor ${v(f, 'temp', 1, ' °C')} · Fokus ${v(f, 'focus', 0)}</p>`;
         detail.hidden = false;
         detail.querySelector('.pl-tl-unselect').onclick = () => {
             detail.hidden = true; selected = null; markSelected();

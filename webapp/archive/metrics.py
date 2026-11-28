@@ -112,8 +112,13 @@ def session_rows(roots) -> dict[str, list[tuple[Frame, FrameMetric]]]:
     return out
 
 
-def analyse(rows, fwhm_factor: float = FWHM_FACTOR) -> dict:
-    """Medians of a session and the conspicuous lights (compared within the same filter, rejected left out)."""
+GUIDE_FACTOR = 2.0         # guiding RMS during the light above 2 x median (and at least +1″): guiding trouble
+
+
+def analyse(rows, fwhm_factor: float = FWHM_FACTOR, guide: dict | None = None) -> dict:
+    """Medians of a session and the conspicuous lights (compared within the same filter, rejected left out).
+    guide: light id -> guiding during the exposure (quality.frame_guiding), optional."""
+    guide = guide or {}
     used = [(f, m) for f, m in rows if not f.rejected and m.stars]
     by_filter: dict[str | None, list] = {}
     for f, m in used:
@@ -125,8 +130,12 @@ def analyse(rows, fwhm_factor: float = FWHM_FACTOR) -> dict:
         stars = _median(m.stars for _, m in group)
         fwhm = _median(m.fwhm_px for _, m in group)
         ecc = _median(m.ecc for _, m in group)
+        gmed = _median(guide[f.id]["total"] for f, _ in group if f.id in guide)
         for f, m in group:
             why = []
+            g = guide.get(f.id)
+            if gmed and g and g["total"] > max(GUIDE_FACTOR * gmed, gmed + 1.0):
+                why.append("guide")
             if stars and m.stars < STARS_FACTOR * stars:
                 why.append("clouds")
             if fwhm and m.fwhm_px and m.fwhm_px > fwhm_factor * fwhm:
@@ -144,6 +153,7 @@ def analyse(rows, fwhm_factor: float = FWHM_FACTOR) -> dict:
                 hfr_px=hfr_px, hfr_arcsec=hfr_px * scale if hfr_px and scale else None,
                 ecc=_median(m.ecc for m in ms), stars=_median(m.stars for m in ms),
                 background=_median(m.background for m in ms), outliers=outliers,
+                guide=_median(guide[f.id]["total"] for f, _ in used if f.id in guide),
                 filters=len(by_filter))
 
 

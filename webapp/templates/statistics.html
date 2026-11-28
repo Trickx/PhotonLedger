@@ -12,7 +12,12 @@
         <div class="pl-tile"><b>{{ totals.rejected|num }}</b><span>Aussortiert</span></div>
     </div>
 
-    <p><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.statistics_course') }}"><i class="bi bi-graph-up"></i> Verlauf über alle Sessions (FWHM, Exzentrizität, Guiding)</a></p>
+    <div class="pl-stat-links">
+        <a class="pl-stat-link" href="{{ url_for('main.statistics_course') }}"><i class="bi bi-graph-up"></i>
+            <span><b>Verlauf über alle Sessions</b><small>FWHM, Exzentrizität und Guiding je Session, nach Rig</small></span></a>
+        <a class="pl-stat-link" href="{{ url_for('main.statistics_analysis') }}"><i class="bi bi-diagram-3"></i>
+            <span><b>Analyse</b><small>Wovon hängt die Schärfe ab? Höhe, Guiding, Temperatur …</small></span></a>
+    </div>
     <h2 class="pl-h2">Belichtung pro Monat</h2>
     {% if series %}
     <div class="pl-months" role="img" aria-label="Belichtungsstunden pro Monat">

@@ -396,10 +396,11 @@ def run(cfg: dict) -> int:
 
     # ---------------------------------------------------------------- star measurement
     from . import metrics as _metrics
-    reasons = {"clouds": "wenige Sterne", "fwhm": "FWHM erhöht", "ecc": "länglich"}
+    from .quality import session_guiding
+    reasons = {"clouds": "wenige Sterne", "fwhm": "FWHM erhöht", "ecc": "länglich", "guide": "Guiding schlecht"}
     factor = cfg.get("STAR_FWHM_FACTOR", _metrics.FWHM_FACTOR)
     for root, rows in _metrics.session_rows(sessions.keys()).items():
-        sm = _metrics.analyse(rows, factor)
+        sm = _metrics.analyse(rows, factor, session_guiding([f for f, _ in rows]))
         if not sm["outliers"]:
             continue
         s = sessions.get(root)
@@ -415,7 +416,7 @@ def run(cfg: dict) -> int:
             + ", ".join(f"{n}× {reasons[k]}" for k, n in counts.items()),
             "Verglichen mit den Lights desselben Filters: wenige Sterne (unter der Hälfte des Medians) deuten auf "
             f"Wolken oder Tau, FWHM über {factor:g}× Median auf Seeing oder Fokus, Exzentrizität über 0,6 auf "
-            "Nachführung oder Wind. Aussortieren (REJECTED) oder bewusst behalten.\n" + "\n".join(lines),
+            "Nachführung oder Wind, Guiding-RMS während der Belichtung über dem Doppelten des Medians auf Probleme beim Guiding. Aussortieren (REJECTED) oder bewusst behalten.\n" + "\n".join(lines),
             session=s, path=by_id[next(iter(sm["outliers"]))].path, count=len(sm["outliers"]))
 
     # ---------------------------------------------------------------- StarAberrationDiagnostics

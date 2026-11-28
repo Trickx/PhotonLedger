@@ -24,7 +24,7 @@ from pathlib import Path
 
 from webapp import create_app, db
 from webapp import backup
-from webapp.archive import archives, checks, derive, metrics, nightlog, scanner, thumbs
+from webapp.archive import archives, checks, derive, metrics, nightlog, sad, scanner, thumbs
 from webapp.models import IndexRun
 
 log = logging.getLogger("photonledger")
@@ -130,6 +130,10 @@ def _run(app) -> IndexRun:
         db.session.commit()
         n = thumbs.render(cfg)
         cleaned = thumbs.cleanup(cfg)
+        try:
+            sad.warm_file_lists(cfg)                   # file lists of the SAD folders for the download box
+        except Exception as e:  # noqa: BLE001 - only a speed-up
+            log.warning("SAD-Dateilisten nicht geschrieben: %s", e)
         run.phase = "metrics"
         db.session.commit()
         metrics.rescale(cfg)

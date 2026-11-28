@@ -1,0 +1,28 @@
+{% extends "layout.html" %}
+{% block title %}Analyse · Statistik · Photon Ledger{% endblock %}
+{% block content %}
+<div class="pl-page pl-an">
+    <a class="pl-back" href="{{ url_for('main.statistics') }}"><i class="bi bi-arrow-left"></i> Statistik</a>
+    <h1>Analyse</h1>
+    <p class="pl-lead">Wovon hängt die Schärfe ab? Jeder Punkt ist ein vermessenes Light (ohne aussortierte) – oder der Median
+        einer Session. Zusammenhänge zeigen eine Tendenz, keinen Beweis: vieles ändert sich in einer Nacht gleichzeitig.</p>
+    <div class="pl-an-presets" id="an-presets"></div>
+    <div class="pl-an-controls">
+        <label>X-Achse <select class="form-select form-select-sm" id="an-x"></select></label>
+        <label>Y-Achse <select class="form-select form-select-sm" id="an-y"></select></label>
+        <label>Farbe nach <select class="form-select form-select-sm" id="an-color">
+            <option value="rig">Rig</option><option value="filter">Filter</option><option value="target">Ziel</option><option value="year">Jahr</option></select></label>
+        <label>Rig <select class="form-select form-select-sm" id="an-rig"><option value="">alle</option></select></label>
+        <label>Filter <select class="form-select form-select-sm" id="an-filter"><option value="">alle</option></select></label>
+        <label>Session <select class="form-select form-select-sm" id="an-session"><option value="">alle</option></select></label>
+        <label>Punkte <select class="form-select form-select-sm" id="an-level"><option value="frame">je Light</option><option value="session">je Session (Median)</option></select></label>
+    </div>
+    <figure class="pl-chart pl-an-chart"><figcaption><span id="an-title"></span><span id="an-stats"></span></figcaption>
+        <svg id="an-svg" viewBox="0 0 1000 420" role="img" aria-label="Streudiagramm"></svg>
+        <div class="pl-an-legend" id="an-legend"></div></figure>
+    <h2 class="mt-4">Vergleich <small class="text-body-secondary fw-normal">Y-Achse je Gruppe der Farbe: Median, mittlere Hälfte, 5–95 %</small></h2>
+    <figure class="pl-chart pl-an-chart"><svg id="an-box" viewBox="0 0 1000 200" role="img" aria-label="Vergleich je Gruppe"></svg></figure>
+</div>
+<script type="application/json" id="an-data">{{ data|tojson }}</script>
+<script defer src="{{ url_for('static', filename='analysis.js') }}"></script>
+{% endblock %}

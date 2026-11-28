@@ -111,7 +111,9 @@ def session_timeline(s: Session) -> dict:
     if not lights:
         return None
     rows = metrics.session_rows([s.root]).get(s.root, [])
-    sm = metrics.analyse(rows, current_app.config.get("STAR_FWHM_FACTOR", metrics.FWHM_FACTOR)) if rows else None
+    from webapp.archive.quality import session_guiding
+    guide = session_guiding(lights)
+    sm = metrics.analyse(rows, current_app.config.get("STAR_FWHM_FACTOR", metrics.FWHM_FACTOR), guide) if rows else None
     own = {f.id: m for f, m in rows}
     wb = metrics.wbpp_measures(s.target.folders if s.target else [])
     sad_series = db.session.scalars(select(SadSeries).where(SadSeries.session_root == s.root)).all()
@@ -149,7 +151,7 @@ def session_timeline(s: Session) -> dict:
                    sad=dict(fwhm_center=sd[0].fwhm_center * (sd[1] or 1) if sd[0].fwhm_center else None,
                             fwhm_edge=sd[0].fwhm_edge * (sd[1] or 1) if sd[0].fwhm_edge else None,
                             ellipticity=sd[0].ellipticity, tilt=sd[0].tilt_rel) if sd else None,
-                   alt=a, temp=f.temp, focus=fp, unit="″" if scale else " px")
+                   guide=guide.get(f.id), alt=a, temp=f.temp, focus=fp, unit="″" if scale else " px")
         frames[f.id] = rec
         exposures.append([_ms(f.date_obs), _ms(f.date_obs + timedelta(seconds=f.exptime or 0)), f.id, flag])
         if m:
@@ -243,6 +245,9 @@ def session_timeline(s: Session) -> dict:
         _chart("bg", "Hintergrund", " ADU", 0, [_series("PhotonLedger", OWN, bg, src="own")]),
         _chart("guide", "Guiding-Fehler (PHD2)", "″", 1, [_series("RA", RA, err_ra, "line", "phd"),
                                                          _series("Dec", DEC, err_dec, "line", "phd")], ylim=guide_lim),
+        _chart("guide_light", "Guiding pro Light (PHD2, RMS während der Belichtung)", "″", 2,
+               [_series("gesamt", TOT, [[frames[i]["t"], g["total"], i, frames[i]["flag"]] for i, g in guide.items()
+                                        if i in frames], src="phd")]),
         _chart("alt", "Höhe", "°", 0, [_series("Ziel", GREY, alt, "line", "site")]),
         _chart("temp", "Sensortemperatur", " °C", 1, [_series("Sensor", GREY, temp, src="header")]),
         _chart("focus", "Fokusposition", "", 0, [_series("Fokussierer", GREY, focus, "steps", "header")]),
@@ -343,3 +348,67 @@ def course(args) -> dict:
 @main.route("/statistics/verlauf")
 def statistics_course():
     return render_template("course.html", **course(request.args))
+
+
+# --------------------------------------------------------------------------- analysis (scatter / comparison)
+_ANALYSIS: dict = {}
+
+
+def analysis_rows() -> list[dict]:
+    """One row per measured light of the archive with every value the analysis can put on an axis.
+    Cached per finished index run."""
+    from sqlalchemy import func
+
+    from webapp.archive.quality import session_guiding
+    from webapp.main.rigs import Resolver
+    from webapp.models import FrameMetric, IndexRun
+    key = (db.session.scalar(select(func.max(IndexRun.id))), db.session.scalar(select(func.count(FrameMetric.frame_id))))
+    if _ANALYSIS.get("key") == key:
+        return _ANALYSIS["rows"]
+    res = Resolver(current_app.config["FOCAL_TOLERANCE"])
+    sessions = {s.root: s for s in db.session.scalars(select(Session))}
+    rows = []
+    for root, rr in metrics.session_rows(list(sessions)).items():
+        s = sessions.get(root)
+        lights = [f for f, _ in rr]
+        guide = session_guiding(lights)
+        site = _site(lights)
+        for f, m in rr:
+            if f.rejected or not m.stars:
+                continue
+            rig, _ = res.resolve(root, f.camera, round(f.focal) if f.focal else None)
+            mid = f.date_obs + timedelta(seconds=(f.exptime or 0) / 2) if f.date_obs else None
+            h = f.header or {}
+            g = guide.get(f.id)
+            hour = ((mid.hour + mid.minute / 60 - 12) % 24) if mid else None     # hours since 12:00 UTC
+            rows.append(dict(
+                id=f.id, sid=s.id if s else None, t=_ms(mid), rig=rig.name if rig else (f.camera or "?"),
+                filter=f.filter or "ohne", target=s.target.name if s and s.target else "?",
+                year=str(mid.year) if mid else "?",
+                session=f"{s.date.strftime('%d.%m.%Y') if s and s.date else ''} · {s.target.name if s and s.target else ''}",
+                fwhm=m.fwhm_arcsec, hfr=m.hfr_arcsec, ecc=m.ecc, stars=m.stars, background=m.background,
+                guide=g["total"] if g else None, guide_ra=g["ra"] if g else None, guide_dec=g["dec"] if g else None,
+                alt=altitude(mid, f.ra, f.dec, *site) if site and mid and f.ra is not None and f.dec is not None else None,
+                temp=f.temp, focus=_num(h.get("FOCUSPOS") if h.get("FOCUSPOS") is not None else h.get("FOCPOS")),
+                exposure=f.exptime, hour=round(hour, 2) if hour is not None else None))
+    _ANALYSIS.clear()
+    _ANALYSIS.update(key=key, rows=rows)
+    return rows
+
+
+ANALYSIS_FIELDS = [
+    ("fwhm", "FWHM", "″", 2), ("hfr", "HFR", "″", 2), ("ecc", "Exzentrizität", "", 2), ("stars", "Sterne", "", 0),
+    ("background", "Hintergrund", " ADU", 0), ("guide", "Guiding-RMS", "″", 2), ("guide_ra", "Guiding RA", "″", 2),
+    ("guide_dec", "Guiding Dec", "″", 2), ("alt", "Höhe", "°", 0), ("temp", "Sensortemperatur", " °C", 1),
+    ("focus", "Fokusposition", "", 0), ("hour", "Stunden nach 12 Uhr UTC", " h", 1), ("exposure", "Belichtung", " s", 0),
+]
+ANALYSIS_PRESETS = [
+    ("alt", "fwhm", "FWHM gegen Höhe"), ("guide", "fwhm", "FWHM gegen Guiding"), ("guide", "ecc", "Exzentrizität gegen Guiding"),
+    ("temp", "focus", "Fokus gegen Temperatur"), ("temp", "fwhm", "FWHM gegen Temperatur"), ("hour", "fwhm", "FWHM im Lauf der Nacht"),
+    ("alt", "background", "Hintergrund gegen Höhe"), ("alt", "guide", "Guiding gegen Höhe"),
+]
+
+
+@main.route("/statistics/analyse")
+def statistics_analysis():
+    return render_template("analysis.html", data=dict(rows=analysis_rows(), fields=ANALYSIS_FIELDS, presets=ANALYSIS_PRESETS))

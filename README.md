@@ -204,6 +204,23 @@ einem Zeitpunkt, ein Klick die eines Lights. **Statistik → Verlauf über alle 
 Mediane jeder Session (FWHM, HFR, Exzentrizität, Sterne, Guiding-RMS) farbig nach Rig, filterbar
 nach Rig, Filter und Ziel.
 
+**Bewertung pro Light** (Tabelle *Lights* in derselben Karte): FWHM, HFR, Exzentrizität, Sterne und
+Guiding-RMS während der Belichtung (aus PHD2) jedes Lights, verglichen mit dem Median der Lights gleicher
+Kamera, Brennweite und gleichen Filters – in dieser Session oder über das ganze Archiv („Rig gesamt“),
+in robusten Standardabweichungen (1,4826 × MAD). Farbe und Score zeigen gut, normal, beobachten oder
+verwerfen; das ist nur ein Hinweis, es wird nichts verschoben. Darüber stehen **Einsichten** der Session
+(Dauer, schärfste/unschärfste Session des Ziels, Sensortemperatur, Höhe und ihr Einfluss auf die FWHM,
+Guiding, Meridian-Flip, Meldungen des Nachtprotokolls).
+
+**AstroBin-CSV** (Session-Seite, Karte *Filter*; Katalog, *Sessions*): Aufnahmedaten im Format des
+CSV-Imports von AstroBin – eine Zeile je Nacht, Filter, Belichtung, Gain/ISO und Binning, mit
+Kalibrierbildern, Öffnungsverhältnis und FWHM. AstroBin erwartet im Feld `filter` seine eigene Filter-Id;
+dort steht der Filtername, der beim Hochladen zugeordnet wird.
+
+**Statistik → Analyse**: Streudiagramm zweier Werte jedes Lights oder Session-Medians (FWHM, HFR,
+Exzentrizität, Sterne, Hintergrund, Guiding, Höhe, Temperatur, Fokus, Uhrzeit), farbig nach Rig, Filter,
+Ziel oder Jahr, mit Trendlinie und Korrelation r je Gruppe, dazu der Vergleich der Gruppen als Boxplot.
+
 Der erste Lauf über ein großes Archiv dauert: auf einem Celeron J4125 einige Sekunden je Light.
 `STAR_METRICS_MINUTES` verteilt ihn auf mehrere Läufe, `cpus:` im compose-Dienst `indexer`
 begrenzt die CPU-Last. Absolute Werte weichen je nach Messverfahren von PixInsight oder N.I.N.A. ab;

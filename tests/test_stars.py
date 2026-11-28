@@ -99,7 +99,9 @@ def test_indexer_measures_and_hints(app, tmp_path):  # noqa: F811
         assert run_once(app).message is None or "vermessen" not in run_once(app).message   # measured once
     c = app.test_client()
     page = c.get(f"/session/{sid}").data.decode()
-    assert 'id="stars"' in page and "Sternmessung" in page and "Auffällige Lights" in page and "m3.fits" in page
+    assert 'id="stars"' in page and "Sternmessung" in page and "pl-q-table" in page and "m3.fits" in page
+    row = page.split("m3.fits</td>")[0].rsplit("<tr", 1)[1]
+    assert "wenige Sterne" in row and 'data-worst-session="reject"' in row      # 40 instead of 250 stars
     assert "#stars" in c.get("/sessions").data.decode()                    # FWHM column links to the card
 
 
@@ -147,3 +149,43 @@ def test_night_timeline_and_course(app):  # noqa: F811
     assert "Verlauf über alle Sessions" in course and "pl-tl-data" in course
     assert c.get("/statistics/verlauf?rig=12345").status_code == 200   # unknown rig: empty, no error
     assert "/statistics/verlauf" in c.get("/statistics").data.decode()
+
+
+def test_frame_guiding_and_score():
+    from datetime import datetime, timedelta
+    from types import SimpleNamespace as NS
+
+    from webapp.archive import quality
+    t0 = datetime(2026, 3, 22, 20, 0)
+    sec = NS(start_utc=t0, series=[[i, 0.5 if i < 300 else 3.0, -0.5, 1 if i in (10, 11) else 0] for i in range(0, 600, 2)])
+    lights = [NS(id=1, date_obs=t0 + timedelta(seconds=20), exptime=120), NS(id=2, date_obs=t0 + timedelta(seconds=400), exptime=120),
+              NS(id=3, date_obs=t0 + timedelta(hours=2), exptime=120)]
+    g = quality.frame_guiding(lights, [sec])
+    assert g[1]["total"] == pytest.approx((0.5 ** 2 + 0.5 ** 2) ** 0.5, abs=1e-3)
+    assert g[2]["ra"] == pytest.approx(3.0) and 3 not in g                     # no guiding at that time
+    # score: one light with twice the FWHM of an even group is to be rejected, fewer stars count as worse
+    items = [(("cam", 750, "L"), dict(fwhm_px=3.0 + i * 0.01, stars=1000 + i, ecc=0.5, guide=0.8)) for i in range(10)]
+    base = quality.baselines(items)[("cam", 750, "L")]
+    bad = quality.score(dict(fwhm_px=6.0, stars=1000, ecc=0.5, guide=0.8), base)
+    assert bad["worst"] == "reject" and bad["band"]["fwhm_px"] == "reject" and bad["band"]["ecc"] == "good"
+    assert quality.score(dict(fwhm_px=3.0, stars=300, ecc=0.5, guide=0.8), base)["band"]["stars"] == "reject"
+    assert quality.score(dict(fwhm_px=3.0, stars=3000, ecc=0.5, guide=0.8), base)["band"]["stars"] == "good"   # more is fine
+
+
+def test_astrobin_insights_analysis(app):  # noqa: F811
+    from webapp.models import Target
+    with app.app_context():
+        s = db.session.query(Session).filter_by(root="M65, M66, NGC 3628 (Leo-Triplett)/2026-03-22").one()
+        sid, tid = s.id, db.session.query(Target).filter_by(name="M 65").one().id
+    c = app.test_client()
+    csv = c.get(f"/session/{sid}/astrobin.csv")
+    assert csv.mimetype == "text/csv" and "AstroBin" in csv.headers["Content-Disposition"]
+    lines = csv.data.decode().splitlines()
+    assert lines[0].startswith("date,filter,number,duration,iso,binning,gain") and lines[1].startswith("2026-03-22,")
+    assert ",2," in lines[1] or ",3," in lines[1]                               # number of lights (rejected left out)
+    assert c.get(f"/target/{tid}/astrobin.csv").data.decode().count("\n") >= 2
+    page = c.get(f"/session/{sid}").data.decode()
+    assert "pl-insights" in page and "Dauer" in page and "AstroBin-CSV" in page
+    an = c.get("/statistics/analyse")
+    assert an.status_code == 200 and "an-data" in an.data.decode()
+    assert "/statistics/analyse" in c.get("/statistics").data.decode()
