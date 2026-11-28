@@ -1,0 +1,47 @@
+{% extends "layout.html" %}
+{% block title %}Verlauf · Statistik · Photon Ledger{% endblock %}
+{% block content %}
+<div class="pl-page pl-tl-page">
+    <a class="pl-back" href="{{ url_for('main.statistics') }}"><i class="bi bi-arrow-left"></i> Statistik</a>
+    <h1>Verlauf über alle Sessions</h1>
+    <p class="pl-lead">Medianwerte jeder Session aus der Sternmessung und dem PHD2-Guiding, farbig nach Rig – etwa um zu sehen,
+        ob ein Umbau, eine Kollimation oder ein neuer Korrektor etwas gebracht hat.</p>
+    <form class="pl-session-filters" method="get">
+        <select class="form-select form-select-sm" name="rig" onchange="this.form.submit()" aria-label="Rig">
+            <option value="">Alle Rigs</option>
+            {% for id, name in rig_names %}<option value="{{ id }}" {% if args.rig == id|string %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+        <select class="form-select form-select-sm" name="filter" onchange="this.form.submit()" aria-label="Filter">
+            <option value="">Alle Filter</option>
+            {% for f in filters %}<option {% if args.filter == f %}selected{% endif %}>{{ f }}</option>{% endfor %}
+        </select>
+        <select class="form-select form-select-sm" name="target" onchange="this.form.submit()" aria-label="Ziel">
+            <option value="">Alle Ziele</option>
+            {% for id, name in targets %}<option value="{{ id }}" {% if args.target == id|string %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+    </form>
+    {% if items %}
+    <div class="pl-tl-readout" id="pl-tl-readout"></div>
+    <div class="pl-card pl-tl-detail" id="pl-tl-detail" hidden></div>
+    <div id="pl-tl" class="pl-tl"></div>
+    {% macro sv(v, d=2, u='') %}{% if v is not none %}{{ ('%.' ~ d ~ 'f')|format(v)|replace('.', ',') }}{{ u }}{% else %}–{% endif %}{% endmacro %}
+    <div class="table-responsive mt-3">
+    <table class="table table-sm pl-table align-middle">
+        <thead><tr><th>Nacht</th><th>Ziel</th><th>Rig</th><th class="text-end">Lights</th><th class="text-end">FWHM</th><th class="text-end">HFR</th>
+            <th class="text-end">Exzentrizität</th><th class="text-end">Sterne</th><th class="text-end">Guiding-RMS</th><th class="text-end">auffällig</th></tr></thead>
+        <tbody>{% for it in items|reverse %}{% set sm = it.sm %}
+        <tr><td class="text-nowrap"><a href="{{ url_for('main.session_page', sid=it.s.id, nacht=1) }}#stars">{{ it.night|de_date }}</a></td>
+            <td>{{ it.s.target.name if it.s.target else '–' }}</td><td class="text-nowrap">{{ it.rig.name if it.rig else '–' }}</td>
+            <td class="text-end">{{ sm.used if sm else '–' }}</td>
+            <td class="text-end">{{ sv(sm.fwhm_arcsec if sm else none, 1, '″') }}</td><td class="text-end">{{ sv(sm.hfr_arcsec if sm else none, 1, '″') }}</td>
+            <td class="text-end">{{ sv(sm.ecc if sm else none) }}</td><td class="text-end">{{ sv(sm.stars if sm else none, 0) }}</td>
+            <td class="text-end">{{ sv(it.g.rms_total if it.g else none, 2, '″') }}</td>
+            <td class="text-end">{{ sm.outliers|length if sm and sm.outliers else '–' }}</td></tr>
+        {% endfor %}</tbody>
+    </table>
+    </div>
+    <script type="application/json" id="pl-tl-data">{{ data|tojson }}</script>
+    <script defer src="{{ url_for('static', filename='timeline.js') }}"></script>
+    {% else %}<p class="text-body-secondary">Keine Session mit Sternmessung oder Guiding passt zu dieser Auswahl.</p>{% endif %}
+</div>
+{% endblock %}

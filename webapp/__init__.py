@@ -44,10 +44,20 @@ def create_app(config_class=Config):
 
     from webapp import models  # noqa: F401  (register models)
     from webapp.main.routes import main
-    from webapp.main import downloads, night_view, phd_view, rigs, sad_view  # noqa: F401  (add their routes to the blueprint)
+    from webapp.main import downloads, night_view, phd_view, rigs, sad_view, timeline_view  # noqa: F401  (add their routes to the blueprint)
     from webapp.main.filters import register_filters
 
     app.register_blueprint(main)
+
+    @app.url_defaults
+    def _static_version(endpoint, values):
+        # ?v=<mtime> on static files: after an update the browser loads the new CSS/JS instead of its cached copy
+        if endpoint == "static" and "filename" in values and "v" not in values:
+            try:
+                values["v"] = int(os.stat(os.path.join(app.static_folder, values["filename"])).st_mtime)
+            except OSError:
+                pass
+
     register_filters(app)
     from webapp import auth
     auth.init_app(app)

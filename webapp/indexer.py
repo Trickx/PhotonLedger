@@ -24,7 +24,7 @@ from pathlib import Path
 
 from webapp import create_app, db
 from webapp import backup
-from webapp.archive import archives, checks, derive, nightlog, scanner, thumbs
+from webapp.archive import archives, checks, derive, metrics, nightlog, scanner, thumbs
 from webapp.models import IndexRun
 
 log = logging.getLogger("photonledger")
@@ -130,8 +130,18 @@ def _run(app) -> IndexRun:
         db.session.commit()
         n = thumbs.render(cfg)
         cleaned = thumbs.cleanup(cfg)
+        run.phase = "metrics"
+        db.session.commit()
+        metrics.rescale(cfg)
+        before = run.message
+        measured = metrics.run(cfg, run)         # shows its progress in run.message
+        run.message = before
+        if measured:
+            checks.run(cfg)                       # hints on the new measurements right away
         run.phase = "done"
         notes = [run.message] if run.message else []
+        if measured:
+            notes.append(f"{measured} Lights vermessen")
         if saved:
             notes.append(f"Datenbank gesichert ({saved.name})")
         if n:

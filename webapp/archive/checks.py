@@ -394,6 +394,30 @@ def run(cfg: dict) -> int:
                   "(z. B. Bild.jpg + Bild.svg) oder für das Final in Originalgröße erzeugen.\n" + path,
                 target_id=t.id, path=path)
 
+    # ---------------------------------------------------------------- star measurement
+    from . import metrics as _metrics
+    reasons = {"clouds": "wenige Sterne", "fwhm": "FWHM erhöht", "ecc": "länglich"}
+    factor = cfg.get("STAR_FWHM_FACTOR", _metrics.FWHM_FACTOR)
+    for root, rows in _metrics.session_rows(sessions.keys()).items():
+        sm = _metrics.analyse(rows, factor)
+        if not sm["outliers"]:
+            continue
+        s = sessions.get(root)
+        label = (s.label if s else None) or "(Zielordner)"
+        by_id = {f.id: f for f, _ in rows}
+        counts = defaultdict(int)
+        for why in sm["outliers"].values():
+            for w in why:
+                counts[w] += 1
+        lines = [f"{by_id[i].path}  ({', '.join(reasons[w] for w in why)})" for i, why in sm["outliers"].items()]
+        add("hint", "star_outliers",
+            f"„{label}“: {len(sm['outliers'])} von {sm['used']} Lights auffällig – "
+            + ", ".join(f"{n}× {reasons[k]}" for k, n in counts.items()),
+            "Verglichen mit den Lights desselben Filters: wenige Sterne (unter der Hälfte des Medians) deuten auf "
+            f"Wolken oder Tau, FWHM über {factor:g}× Median auf Seeing oder Fokus, Exzentrizität über 0,6 auf "
+            "Nachführung oder Wind. Aussortieren (REJECTED) oder bewusst behalten.\n" + "\n".join(lines),
+            session=s, path=by_id[next(iter(sm["outliers"]))].path, count=len(sm["outliers"]))
+
     # ---------------------------------------------------------------- StarAberrationDiagnostics
     series_by_root = {}
     for sr in db.session.scalars(select(SadSeries)):

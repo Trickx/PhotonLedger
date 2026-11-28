@@ -14,6 +14,7 @@ from webapp import db
 from webapp.models import Issue, SadFrame, SadSeries, Session
 
 from webapp.archive.sad import _med, map_cache_name, summary
+from webapp.main.metrics_view import session_stars
 
 from .routes import main
 
@@ -119,7 +120,13 @@ def session_page(sid: int):
                            wbpp=session_runs(s), sad_status=_sad_dot(s, blocks), blocks=blocks, map_labels=MAP_LABELS,
                            side_colors=SIDE_COLORS, rig_rows=rig_rows, all_rigs=res.rigs,
                            guiding=guiding_summary(s), night=_night(s), filters=_filter_counts(s),
-                           notes=_notes(s.root), cal=_calibration(s), drivers=_drivers(res))
+                           notes=_notes(s.root), cal=_calibration(s), drivers=_drivers(res),
+                           stars=session_stars(s), timeline=_timeline(s), open_stars=bool(request.args.get("nacht")))
+
+
+def _timeline(s):
+    from webapp.main.timeline_view import session_timeline
+    return session_timeline(s)
 
 
 def _drivers(res):

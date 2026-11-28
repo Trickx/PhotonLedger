@@ -57,6 +57,10 @@ class Config:
     CHECK_TEMP_TOLERANCE = float(config.get("CHECK_TEMP_TOLERANCE", 5.0))   # K between darks and lights
     CHECK_REJECT_RATIO = float(config.get("CHECK_REJECT_RATIO", 0.3))       # hint above 30 % rejected
     # StarAberrationDiagnostics: limits for the checks (medians of a session)
+    # star measurement of every FITS light (HFR, FWHM, eccentricity, stars) - false = off
+    STAR_METRICS = config.get("STAR_METRICS", True)
+    STAR_METRICS_MINUTES = float(config.get("STAR_METRICS_MINUTES", 0))     # per run, 0 = until all are done
+    STAR_FWHM_FACTOR = float(config.get("STAR_FWHM_FACTOR", 1.3))          # light FWHM > 1.3 × median: hint
     SAD_OUTLIER_FACTOR = float(config.get("SAD_OUTLIER_FACTOR", 1.3))     # light FWHM > 1.3 × median
     SAD_TILT_WARN = float(config.get("SAD_TILT_WARN", 0.25))              # TiltRel
     SAD_RATIO_WARN = float(config.get("SAD_RATIO_WARN", 1.4))             # FWHM edge / centre

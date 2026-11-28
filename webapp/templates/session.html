@@ -24,6 +24,8 @@
     <h1>Session {{ s.date|de_date }}</h1>
     <p class="pl-lead"><span class="text-body-secondary">Ordner:</span> <code class="pl-path">{{ folder }}</code>{% if folder_url %}
         <a class="btn btn-sm btn-link p-0 ms-2" href="{{ folder_url }}" title="{{ folder_url }}"><i class="bi bi-folder2-open"></i> Im Finder öffnen</a>{% endif %}{% if s.nights|length > 1 %} · {{ s.nights|length }} Nächte{% endif %}
+        {% if s.lights %}<a class="btn btn-sm btn-link p-0 ms-2" href="{{ url_for('main.session_page', sid=s.id, nacht=1) }}#stars"
+           title="Sternmessung, WBPP, SAD, Guiding, Nachtprotokoll, Höhe, Temperatur und Fokus auf einer Zeitachse"><i class="bi bi-graph-up"></i> Nachtverlauf</a>{% endif %}
         {% if s.duplicate_of %}<br><span class="text-warning">Kopie von {{ s.duplicate_of }}</span>{% endif %}</p>
 
     <div class="pl-tiles">
@@ -45,7 +47,7 @@
             <tbody>
             {% for f in filters %}
             <tr>
-                <td>{{ f.name }}</td>
+                <td class="text-nowrap">{{ f.name }}</td>
                 <td class="text-end">{{ f.lights or '–' }}</td>
                 <td class="text-end text-nowrap">{{ f.seconds|duration if f.lights else '–' }}</td>
                 <td class="pl-filter-bar-col"><div class="pl-bar" title="{{ (100 * f.seconds / filters|sum(attribute='seconds'))|round|int if f.seconds else 0 }} % der Belichtung"><div style="width: {{ (100 * f.seconds / fmax) if fmax else 0 }}%"></div></div></td>
@@ -125,6 +127,59 @@
             form.addEventListener('change', upd); upd();
         })();
         </script>
+    </section>
+    {% endif %}
+
+    {% if stars or timeline %}{% set st = stars.summary if stars else none %}
+    {% macro sv(v, d=2) %}{% if v is not none %}{{ ('%.' ~ d ~ 'f')|format(v)|replace('.', ',') }}{% else %}–{% endif %}{% endmacro %}
+    <section class="pl-section">
+        <details id="stars" class="pl-phd"{% if open_stars %} open{% endif %}>
+        <summary>
+            <span class="pl-phd-title"><i class="bi bi-stars"></i> Sternmessung und Nachtverlauf</span>
+            {% if st %}<span class="pl-phd-kpi"><i class="pl-dot {{ 'pl-dot-hint' if stars.outliers else 'pl-dot-ok' }}"></i>
+                FWHM <b>{% if st.fwhm_arcsec %}{{ sv(st.fwhm_arcsec, 1) }}″{% else %}{{ sv(st.fwhm_px) }} px{% endif %}</b></span>
+            <span class="pl-phd-kpi">HFR {% if st.hfr_arcsec %}{{ sv(st.hfr_arcsec, 1) }}″{% else %}{{ sv(st.hfr_px) }} px{% endif %}
+                · Exzentrizität {{ sv(st.ecc) }} · {{ sv(st.stars, 0) }} Sterne{% if stars.outliers %} · <span class="text-warning">{{ stars.outliers|length }} auffällig</span>{% endif %}</span>
+            {% else %}<span class="pl-phd-kpi"><i class="pl-dot pl-dot-none"></i> keine Sternmessung</span>{% endif %}
+            <span class="pl-phd-open">Details anzeigen</span>
+        </summary>
+        <div class="mt-2">
+        {% if st %}
+        <div class="pl-tiles">
+            <div class="pl-tile"><b>{% if st.fwhm_arcsec %}{{ sv(st.fwhm_arcsec, 1) }}″{% else %}{{ sv(st.fwhm_px) }} px{% endif %}</b><span>FWHM{% if st.fwhm_arcsec %} ({{ sv(st.fwhm_px) }} px){% endif %}</span></div>
+            <div class="pl-tile"><b>{% if st.hfr_arcsec %}{{ sv(st.hfr_arcsec, 1) }}″{% else %}{{ sv(st.hfr_px) }} px{% endif %}</b><span>HFR{% if st.hfr_arcsec %} ({{ sv(st.hfr_px) }} px){% endif %}</span></div>
+            <div class="pl-tile"><b>{{ sv(st.ecc) }}</b><span>Exzentrizität</span></div>
+            <div class="pl-tile"><b>{{ sv(st.stars, 0) }}</b><span>Sterne</span></div>
+            <div class="pl-tile"><b>{{ sv(st.background, 0) }}</b><span>Hintergrund (ADU)</span></div>
+        </div>
+        <p class="pl-note">Medianwerte über {{ st.used }} von {{ st.frames }} vermessenen Lights (ohne aussortierte){% if st.scale %},
+            Bildmaßstab {{ sv(st.scale) }}″/px{% else %}; ohne Pixelgröße und Brennweite nur in Pixeln{% endif %}.
+            Auffällig im Vergleich mit den Lights desselben Filters (rot umrandet).</p>
+        {% endif %}
+        {% if timeline %}
+        <p class="pl-note mb-1 pl-tl-sources">Verlauf über die Nacht (UTC) aus <span id="pl-tl-sources"></span>
+            <small>(Klick blendet eine Quelle aus oder ein)</small></p>
+        <div class="pl-tl-readout" id="pl-tl-readout"></div>
+        <div class="pl-card pl-tl-detail" id="pl-tl-detail" hidden></div>
+        <div id="pl-tl" class="pl-tl"></div>
+        <script type="application/json" id="pl-tl-data">{{ timeline|tojson }}</script>
+        <script defer src="{{ url_for('static', filename='timeline.js') }}"></script>
+        {% endif %}
+        {% if stars and stars.outliers %}
+        <h2 class="mt-4">Auffällige Lights <span class="pl-count">{{ stars.outliers|length }}</span></h2>
+        <table class="table table-sm pl-table">
+            <thead><tr><th>Zeit (UTC)</th><th>Datei</th><th class="text-end">FWHM</th><th class="text-end">Exzentrizität</th><th class="text-end">Sterne</th><th>Auffällig</th></tr></thead>
+            <tbody>{% for o in stars.outliers %}
+            <tr class="pl-tl-pick" data-tl-frame="{{ o.f.id }}" title="Im Nachtverlauf auswählen"><td class="text-nowrap">{{ o.f.date_obs|de_date('%d.%m. %H:%M') if o.f.date_obs else '–' }}</td>
+                <td class="pl-path">{{ o.f.path.rsplit('/', 1)[-1] }}</td>
+                <td class="text-end text-nowrap">{% if o.m.fwhm_arcsec %}{{ sv(o.m.fwhm_arcsec, 1) }}″{% else %}{{ sv(o.m.fwhm_px) }} px{% endif %}</td>
+                <td class="text-end">{{ sv(o.m.ecc) }}</td><td class="text-end">{{ o.m.stars }}</td>
+                <td>{{ o.why|join(' · ') }}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+        {% endif %}
+        </div>
+        </details>
     </section>
     {% endif %}
 

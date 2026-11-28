@@ -32,6 +32,14 @@ Versionsnummern nach `MAJOR.MINOR.PATCH`; die aktuelle steht in [`VERSION`](VERS
 - Katalog: Filter nach Archiv (bei mehreren Archiven), Sortierreihenfolge umkehrbar, Titelbild per Stern;
   Filter und Sortierung bleiben beim Verlassen erhalten, „Zurücksetzen“ leert auch die Suche.
 - Session-Seite: Filter mit Balken, Filter ohne Lights (nur Flats) ausgeblendet.
+- Sternmessung: der Indexer vermisst jedes FITS-Light (Sterne, HFR, FWHM, Exzentrizität, Hintergrund);
+  Verlauf über die Nacht auf der Session-Seite, zusammen mit den Subframe-Werten aus WBPP-Logs;
+  FWHM-Spalte in den Sessions; Hinweis auf auffällige Lights (Wolken, Seeing/Fokus, Nachführung).
+- Nachtverlauf auf der Session-Seite (Karte „Sternmessung und Nachtverlauf“): Sternmessung, WBPP, SAD,
+  PHD2, Nachtprotokoll, Höhe, Temperatur und Fokus auf einer Zeitachse mit gemeinsamem Fadenkreuz;
+  Verlauf über alle Sessions unter Statistik.
+- Statische Dateien mit Versionszusatz: nach einem Update lädt der Browser neues CSS/JS.
+- `scripts/copy_gallery_notes.sh`: Bildbeschreibungen der Website-Galerie als `Notizen.md` ins Archiv.
 
 ## 1.0.0 – 2026-11-26
 

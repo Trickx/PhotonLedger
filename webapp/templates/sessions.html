@@ -45,7 +45,7 @@
     <table class="table table-sm pl-table align-middle">
         <thead><tr>
             <th>Datum</th><th>Ziel</th><th>Rig</th><th>Filter</th>
-            <th class="text-end">Lights</th><th class="text-end">Belichtung</th><th class="text-center">F / D / B</th><th class="text-center" title="ASIAIR- oder NINA-Log (mit Airgus ausgewertet): grün vorhanden ohne Fehler, orange kein Log, rot mit Fehlern">Log</th><th class="text-center" title="PHD2-Guiding-Log: grün vorhanden ohne Fehler, orange kein Log, rot mit Fehlern">PHD2</th><th class="text-center" title="WBPP-Log (PixInsight): grün mit WBPP gestackt ohne Fehler, orange nicht gestackt bzw. kein Log, rot Lauf fehlgeschlagen oder mit Fehlern">WBPP</th><th class="text-center" title="StarAberrationDiagnostics: grün ausgewertet ohne Auffälligkeiten, orange keine Auswertung, blau Hinweis auf Verkippung, Randunschärfe oder Nachführfehler, rot Ergebnisse nicht lesbar">SAD</th>
+            <th class="text-end">Lights</th><th class="text-end">Belichtung</th><th class="text-end" title="Median der Sternmessung (FWHM) über die Lights der Session">FWHM</th><th class="text-center">F / D / B</th><th class="text-center" title="ASIAIR- oder NINA-Log (mit Airgus ausgewertet): grün vorhanden ohne Fehler, orange kein Log, rot mit Fehlern">Log</th><th class="text-center" title="PHD2-Guiding-Log: grün vorhanden ohne Fehler, orange kein Log, rot mit Fehlern">PHD2</th><th class="text-center" title="WBPP-Log (PixInsight): grün mit WBPP gestackt ohne Fehler, orange nicht gestackt bzw. kein Log, rot Lauf fehlgeschlagen oder mit Fehlern">WBPP</th><th class="text-center" title="StarAberrationDiagnostics: grün ausgewertet ohne Auffälligkeiten, orange keine Auswertung, blau Hinweis auf Verkippung, Randunschärfe oder Nachführfehler, rot Ergebnisse nicht lesbar">SAD</th>
         </tr></thead>
         <tbody>
         {% for s in sessions %}
@@ -54,9 +54,12 @@
             <td>{% if s.target %}<a href="{{ url_for('main.target', tid=s.target.id) }}">{{ s.target.name }}</a>{% if s.target.common_name %}<br><small class="text-body-secondary">{{ s.target.common_name }}</small>{% endif %}{% endif %}
                 {% if s.duplicate_of %}<br><small class="text-warning">Kopie von {{ s.duplicate_of }}</small>{% endif %}</td>
             <td>{{ rig_cell(rigs[s.id]) }}</td>
-            <td>{{ s.filters.keys()|join(', ') }}</td>
+            <td>{% for f in s.filters.keys() %}<span class="text-nowrap">{{ f }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</td>
             <td class="text-end">{{ s.lights }}{% if s.rejected %}<br><small class="text-body-secondary">+{{ s.rejected }} aussort.</small>{% endif %}{% if s.duplicates %}<br><small class="text-body-secondary">+{{ s.duplicates }} doppelt</small>{% endif %}</td>
             <td class="text-end text-nowrap">{{ s.exposure_s|duration }}</td>
+            {% set fw = fwhm.get(s.root) %}
+            <td class="text-end text-nowrap">{% if fw %}<a href="{{ url_for('main.session_page', sid=s.id) }}#stars" class="pl-fwhm"
+                title="Exzentrizität {{ '%.2f'|format(fw.ecc or 0)|replace('.', ',') }} · {{ '%.0f'|format(fw.stars or 0) }} Sterne{% if fw.outliers %} · {{ fw.outliers }} auffällige Lights{% endif %}">{{ ('%.1f' if fw.unit == '″' else '%.2f')|format(fw.fwhm)|replace('.', ',') }}{{ fw.unit }}</a>{% if fw.outliers %}<br><small class="text-warning">{{ fw.outliers }} auffällig</small>{% endif %}{% else %}–{% endif %}</td>
             {{ fdb(s, cal) }}
             <td class="text-center">{{ night_dot(night.get(s.root), s.id) }}</td>
             <td class="text-center text-nowrap">{{ phd_dot(phd.get(s.root), s.id) }}</td>

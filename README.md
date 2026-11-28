@@ -180,6 +180,35 @@ Kann einer Session kein Rig zugeordnet werden (keins oder mehrere passen), melde
 Rigs* das je Session; die Meldung verschwindet, sobald ein Rig angelegt oder zugeordnet ist.
 Solange gar kein Rig angelegt ist, gibt es diese Meldung nicht.
 
+## Sternmessung
+
+Der Indexer vermisst jedes FITS-Light einmal (Phase *Sternmessung*, neueste Nächte zuerst): Anzahl
+der Sterne, HFR, FWHM, Exzentrizität und Hintergrund. Farbkameras werden dafür 2×2 zusammengefasst
+(die Werte gelten trotzdem in Sensorpixeln), in Bogensekunden umgerechnet wird mit der Pixelgröße der
+Kamera (Rig-Daten, sonst `XPIXSZ`) und der Brennweite.
+
+- **Session-Seite**, Karte *Sternmessung und Nachtverlauf*: Medianwerte, auffällige Lights und der
+  Verlauf über die Nacht (siehe unten). Hat ein WBPP-Lauf dieselben Lights gemessen
+  (*SubframeSelector*-Werte im Log), stehen dessen FWHM, Exzentrizität und PSF Signal Weight daneben.
+- **Sessions**: Spalte *FWHM* (Median).
+- **Prüfungen** (*Optik & Sterne*): auffällige Lights im Vergleich mit den übrigen Lights desselben
+  Filters – unter der Hälfte der Sterne (Wolken, Tau), FWHM über `STAR_FWHM_FACTOR` × Median
+  (Seeing, Fokus), Exzentrizität über 0,6 (Nachführung, Wind).
+
+**Nachtverlauf** (in derselben Karte, Link „Nachtverlauf“ oben auf jeder Session-Seite): alle Messwerte einer Session auf einer
+Zeitachse (UTC) – FWHM aus Sternmessung, WBPP und SAD, Exzentrizität, Sterne, Hintergrund,
+Guiding-RMS aus PHD2 (pro Minute), Höhe des Ziels (aus RA/Dec und `SITELAT`/`SITELONG`),
+Sensortemperatur und Fokusposition aus dem Header, dazu die Belichtungen, Meldungen des
+ASIAIR-/NINA-Logs, Meridian-Flips und Lücken im Guiding. Die Maus zeigt die Werte aller Quellen zu
+einem Zeitpunkt, ein Klick die eines Lights. **Statistik → Verlauf über alle Sessions** zeigt die
+Mediane jeder Session (FWHM, HFR, Exzentrizität, Sterne, Guiding-RMS) farbig nach Rig, filterbar
+nach Rig, Filter und Ziel.
+
+Der erste Lauf über ein großes Archiv dauert: auf einem Celeron J4125 einige Sekunden je Light.
+`STAR_METRICS_MINUTES` verteilt ihn auf mehrere Läufe, `cpus:` im compose-Dienst `indexer`
+begrenzt die CPU-Last. Absolute Werte weichen je nach Messverfahren von PixInsight oder N.I.N.A. ab;
+aussagekräftig ist der Vergleich innerhalb einer Session und zwischen Sessions.
+
 ## StarAberrationDiagnostics
 
 Liegt neben den Lights ein Ordner `SAD/` mit `StarAberrationSeries.csv`
@@ -358,6 +387,9 @@ cp config.json-dist config.json            # ARCHIVE_PATH setzen
 | `NIGHT_OFFSET_HOURS` | `12` | `DATE-OBS` minus 12 h = Datum der Beobachtungsnacht |
 | `MAX_VERSIONS_PER_DIR` | `30` | Ordner mit mehr Bildern sind keine Versionen |
 | `IGNORE_DIRS` | `[]` | zusätzlich zu ignorierende Ordnernamen (Glob) |
+| `STAR_METRICS` | `true` | Sternmessung jedes FITS-Lights (`false` = aus) |
+| `STAR_METRICS_MINUTES` | `0` | Zeitbudget der Sternmessung je Indexlauf in Minuten (`0` = bis alle vermessen sind) |
+| `STAR_FWHM_FACTOR` | `1.3` | Hinweis, wenn die FWHM eines Lights über diesem Vielfachen des Medians liegt |
 | `BACKUP_KEEP` | `14` | Tageskopien der Datenbank in `data/backups` (`0` = keine) |
 | `AUTH_USER` | – | Benutzer für den Login; ohne ihn ist alles offen (siehe *Login*) |
 | `AUTH_PASSWORD_HASH` | – | Passwort-Hash (`python -m webapp.auth`) |

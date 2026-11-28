@@ -104,6 +104,32 @@ class Frame(db.Model):
     seen_run: Mapped[int] = mapped_column(default=0, index=True)
 
 
+class FrameMetric(db.Model):
+    """Star measurement of a light (webapp/archive/stars.py): medians over its stars, in sensor pixels."""
+    frame_id: Mapped[int] = mapped_column(ForeignKey("frame.id", ondelete="CASCADE"), primary_key=True)
+    version: Mapped[int]                     # stars.VERSION it was measured with
+    mtime: Mapped[float]                     # of the file when measured
+    stars: Mapped[int | None]
+    hfr_px: Mapped[float | None]
+    fwhm_px: Mapped[float | None]
+    scale: Mapped[float | None]              # arcsec per sensor pixel (camera pixel size, focal length)
+    ecc: Mapped[float | None]
+    background: Mapped[float | None]         # ADU
+    noise: Mapped[float | None]              # ADU (sigma of the background)
+    seconds: Mapped[float | None]            # time the measurement took
+    error: Mapped[str | None] = mapped_column(Text)
+
+    frame: Mapped[Frame] = relationship()
+
+    @property
+    def fwhm_arcsec(self) -> float | None:
+        return self.fwhm_px * self.scale if self.fwhm_px and self.scale else None
+
+    @property
+    def hfr_arcsec(self) -> float | None:
+        return self.hfr_px * self.scale if self.hfr_px and self.scale else None
+
+
 class Version(db.Model):
     """A processed result (JPG/PNG/TIFF) of a target."""
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -292,6 +318,7 @@ class WbppRun(db.Model):
     frames: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")        # stem -> measurements
     integrations: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     calibration: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")   # groups of lights, masters
+    parser: Mapped[int] = mapped_column(default=0, server_default="0")   # wbpp.PARSER it was read with
     error: Mapped[str | None] = mapped_column(Text)
     seen_run: Mapped[int] = mapped_column(default=0, index=True)
 

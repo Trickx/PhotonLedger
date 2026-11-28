@@ -12,6 +12,7 @@
         <div class="pl-tile"><b>{{ totals.rejected|num }}</b><span>Aussortiert</span></div>
     </div>
 
+    <p><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.statistics_course') }}"><i class="bi bi-graph-up"></i> Verlauf über alle Sessions (FWHM, Exzentrizität, Guiding)</a></p>
     <h2 class="pl-h2">Belichtung pro Monat</h2>
     {% if series %}
     <div class="pl-months" role="img" aria-label="Belichtungsstunden pro Monat">

@@ -5,8 +5,9 @@ A WBPP log holds
   - a report at the end, in blocks "***** LIGHT FRAMES CALIBRATION *****", "***** IMAGE INTEGRATION *****" …:
     frames per group (active / total), the master dark/flat/bias used, frames rejected, registration
     result, the master light written, errors ("!!! Error: …")
-  - per light: noise (sigma_n per channel) and number of PSF fits when it was measured, and the share of
-    pixels rejected in the final integration
+  - per light: noise (sigma_n per channel) and number of PSF fits when it was measured, the share of
+    pixels rejected in the final integration and the subframe measurement (FWHM, eccentricity, stars,
+    PSF signal weight, SNR) of the measurement step
   - warnings ("** Warning: …")
 The paths in the log are those of the computer that ran WBPP; lights are matched by file name.
 """
@@ -34,6 +35,10 @@ _LINE = re.compile(r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] ?(.*)$")
 _BLOCK = re.compile(r"^\*{5,} ?([A-Z][A-Z0-9 \-/]+?) ?\*{5,}$")
 _BLOCK_END = re.compile(r"^\*{10,}$")
 _GROUP = re.compile(r"Group of (\d+) (\w[\w ]*?) frames \((\d+) active\)")
+PARSER = 2                                          # 2: subframe measurements per light
+_MEASURE_KEYS = {"FWHM": "fwhm_px", "Eccentricity": "ecc", "Number of stars": "stars", "PSF Signal Weight": "psfw",
+                 "PSF SNR": "psf_snr", "SNR": "snr", "Median (ADU)": "median"}
+_MEASURE_LINE = re.compile(r"^(FWHM|Eccentricity|Number of stars|PSF Signal Weight|PSF SNR|SNR|Median \(ADU\))\s*:\s*([-\d.]+)")
 _SUFFIX = re.compile(r"(_(c|cc|d|r|a|ln|lps|ci))+$")
 
 
@@ -104,6 +109,9 @@ def parse(lines) -> dict:
     noise: dict[str, list[float]] = defaultdict(list)
     fits: dict[str, int] = defaultdict(int)
     measured: set[str] = set()
+    measures: dict[str, dict] = {}                  # stem -> subframe measurement
+    last_path = None                                # a line with only a path: a measurement block may follow
+    in_measure = None
     for raw in lines:
         m = _LINE.match(raw.rstrip("\r\n"))
         if not m:
@@ -112,6 +120,19 @@ def parse(lines) -> dict:
         if r["started"] is None:
             r["started"] = datetime.strptime(ts, "%Y-%m-%d %H:%M:%S")
         t = text.strip()
+        # ---- subframe measurement: "<path>" / "-----" / "FWHM : 2.182 [px]" … / "-----"
+        if t.startswith("---") and set(t) == {"-"}:
+            if in_measure is None and last_path:
+                in_measure = measures.setdefault(stem_of(last_path), {})
+            else:
+                in_measure = None
+            last_path = None
+            continue
+        if in_measure is not None and (mm := _MEASURE_LINE.match(t)):
+            in_measure[_MEASURE_KEYS[mm.group(1)]] = float(mm.group(2))
+            continue
+        last_path = t if (t.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", t)) and t.lower().endswith(
+            (".xisf", ".fit", ".fits", ".fts")) else None
         if r["pi_version"] is None and t.startswith("PixInsight Core"):
             r["pi_version"] = t.replace("PixInsight Core", "").strip()
         elif r["wbpp_version"] is None and t.startswith("Weighted Batch Preprocessing ") and ":" not in t:
@@ -245,13 +266,14 @@ def parse(lines) -> dict:
     r["blocks"] = summary
     # ---- per frame
     final = max(r["integrations"], key=lambda i: i["frames"], default=None)
-    stems = set(noise) | set(fits) | (set(final["rejection"]) if final else set())
+    stems = set(noise) | set(fits) | (set(final["rejection"]) if final else set()) | set(measures)
     for s in stems:
         rej = final["rejection"].get(s) if final else None
         r["frames"][s] = dict(
             noise=round(sum(noise[s]) / len(noise[s]), 6) if noise.get(s) else None,
             psf_fits=fits.get(s) or None,
-            rejected_pct=round(sum(rej) / len(rej), 3) if rej else None)
+            rejected_pct=round(sum(rej) / len(rej), 3) if rej else None,
+            **{k: (int(v) if k == "stars" else round(v, 4)) for k, v in measures.get(s, {}).items()})
     r["integrations"] = [dict(frames=i["frames"]) for i in r["integrations"]]
     r["warnings"] = dict(r["warnings"])
     r["lights_used"] = sorted(set(r["lights_used"]))
@@ -275,11 +297,11 @@ def sync(cfg: dict, run: IndexRun, paths: list[str], protect: set[str] | None = 
         except OSError:
             continue
         w = existing.get(rel)
-        if w and w.size == st.st_size and abs(w.mtime - st.st_mtime) < 1e-3:
+        if w and w.size == st.st_size and abs(w.mtime - st.st_mtime) < 1e-3 and w.parser == PARSER:
             w.seen_run = run.id
             continue
         w = w or WbppRun(path=rel)
-        w.size, w.mtime, w.seen_run, w.error = st.st_size, st.st_mtime, run.id, None
+        w.size, w.mtime, w.seen_run, w.error, w.parser = st.st_size, st.st_mtime, run.id, None, PARSER
         c = archives.classify_stored(cfg, rel.rsplit("/", 2)[0] + "/x.fit")            # the folder that holds logs/ -> target folder
         w.target_folder = c.target_folder if c else rel.split("/")[0]
         try:

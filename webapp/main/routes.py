@@ -39,8 +39,8 @@ CHECK_GROUPS = [
      {"darks_bias_present", "no_flats", "dark_exposure", "dark_no_header", "dark_temperature", "flat_camera",
       "flat_focal", "flat_filter"}),
     ("dateien", "Dateien & Header", "bi-file-earmark-x", {"unreadable", "missing_header", "wrong_extension", "mixed_formats"}),
-    ("optik", "Optik (SAD)", "bi-bullseye",
-     {"sad_tilt", "sad_edge", "sad_tracking", "sad_outliers", "sad_frame_errors", "sad_missing", "sad_unreadable"}),
+    ("optik", "Optik & Sterne", "bi-bullseye",
+     {"star_outliers", "sad_tilt", "sad_edge", "sad_tracking", "sad_outliers", "sad_frame_errors", "sad_missing", "sad_unreadable"}),
     ("rigs", "Rigs", "bi-tools", {"no_rig"}),
     ("ziele", "Ziele", "bi-flag", {"pointing", "foreign_lights", "no_version", "no_catalog_id", "many_rejected",
                                          "overlay_unmatched"}),
@@ -527,6 +527,7 @@ def sessions():
     from webapp.main.rigs import Resolver
     from webapp.main.wbpp_view import session_calibration, session_status
     from webapp.main.sad_view import sad_status
+    from webapp.main.metrics_view import session_fwhm
     rigs = session_rigs(rows, Resolver(current_app.config["FOCAL_TOLERANCE"]))
     st = dict(night=night_status(), phd=guiding_status(), wbpp=session_status(), sad=sad_status(sad_overview()))
     cal = session_calibration()
@@ -558,7 +559,8 @@ def sessions():
                            rig_names=sorted(rig_names.items(), key=lambda kv: kv[1].lower()), filter_names=filters,
                            states=[(k, lbl, sum(_session_state(k, s, st, cal) for s in rows)) for k, lbl in SESSION_STATES.items()],
                            exposure=sum(s.exposure_s for s in shown),
-                           sad=st["sad"], phd=st["phd"], night=st["night"], wbpp=st["wbpp"], rigs=rigs, cal=cal)
+                           sad=st["sad"], phd=st["phd"], night=st["night"], wbpp=st["wbpp"], rigs=rigs, cal=cal,
+                           fwhm=session_fwhm(shown))
 
 
 @main.route("/equipment")

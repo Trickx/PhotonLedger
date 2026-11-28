@@ -3,7 +3,7 @@
     <div class="pl-indexer-status">
         {% if st.running %}
             <span class="pl-dot pl-dot-run"></span><b>Läuft gerade</b>
-            {% if st.phase %}<span class="pl-note">Phase: {{ {'scan': 'Dateien lesen', 'derive': 'Ziele und Sessions ableiten', 'nightlogs': 'Nachtprotokolle', 'checks': 'Prüfungen', 'thumbs': 'Vorschaubilder'}.get(st.phase, st.phase) }}</span>{% endif %}
+            {% if st.phase %}<span class="pl-note">Phase: {{ {'scan': 'Dateien lesen', 'derive': 'Ziele und Sessions ableiten', 'nightlogs': 'Nachtprotokolle', 'checks': 'Prüfungen', 'thumbs': 'Vorschaubilder', 'metrics': 'Sternmessung'}.get(st.phase, st.phase) }}</span>{% endif %}
         {% elif st.requested %}
             <span class="pl-dot pl-dot-run"></span><b>Lauf angefordert</b> <span class="pl-note">startet in wenigen Sekunden</span>
         {% elif st.service %}
